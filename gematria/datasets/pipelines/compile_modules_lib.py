@@ -230,6 +230,7 @@ class GetVocab(beam.DoFn):
     yield from tokens
 
 
+
 class GetBBs(beam.PTransform):
   """A composite Beam transform to process BBs from IR modules.
 
@@ -299,8 +300,12 @@ class GetBBs(beam.PTransform):
           self._input_hex_bbs_file_pattern
       )
     else:
-      parquet_data = pbegin | 'Read' >> beam.io.ReadFromParquet(
-          self._input_file_pattern, columns=['content']
+      parquet_data = (
+          pbegin
+          | 'Create parquet pattern' >> beam.Create(
+              [self._input_file_pattern]
+          )
+          | 'Read' >> beam.io.ReadAllFromParquet(columns=['content'])
       )
       module_data = parquet_data | 'Load' >> beam.Map(
           lambda parquet_row: parquet_row['content']
@@ -317,6 +322,7 @@ class GetBBs(beam.PTransform):
       bb_hex_values = lowered_modules | 'Get BBs' >> beam.ParDo(
           GetBBsFromModule()
       )
+
     bb_hex_values_deduplicated = (
         bb_hex_values | 'Deduplicate' >> DeduplicateValues()
     )
